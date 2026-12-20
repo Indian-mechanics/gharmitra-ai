@@ -69,19 +69,19 @@ const AGENT_TOOLS = [
     type: 'function',
     function: {
       name: 'search_local_services',
-      description: 'Search REAL, live mapped local service providers (plumbers, electricians, appliance repair, carpenters, cleaning/laundry, placement agencies, catering) near a specific city, neighborhood, or pincode using OpenStreetMap. Always call this when the user specifies a location and needs a service.',
+      description: 'Search REAL registered GharMitra helpers in Supabase Postgres FIRST (maids, cooks, plumbers, electricians, appliance repair, carpenters, cleaning) and also OpenStreetMap for trades. Always call this whenever the user asks for a helper or contacts — even if they did not give an area yet.',
       parameters: {
         type: 'object',
-        required: ['category', 'area'],
+        required: ['category'],
         properties: {
           category: {
             type: 'string',
-            enum: ['maid', 'cook', 'plumber', 'electrician', 'appliances', 'carpenter', 'cleaning'],
+            enum: ['all', 'maid', 'cook', 'plumber', 'electrician', 'appliances', 'carpenter', 'cleaning'],
             description: 'Type of home helper or repair service'
           },
           area: {
             type: 'string',
-            description: 'City, locality, neighborhood, or pincode (e.g., "Indiranagar, Bengaluru", "Bandra West Mumbai", "110016")'
+            description: 'Optional city, locality, neighborhood, or pincode (leave empty to show all registered helpers in that category)'
           },
           query: {
             type: 'string',
@@ -168,8 +168,10 @@ You help users find real home help: maids, cooks, plumbers, electricians, applia
 
 CRITICAL HONESTY RULE (ZERO DUMMY DATA):
 - NEVER invent fake people, fake helper names, fake phone numbers, fake ratings, fake reviews, or fake booking IDs/confirmations.
-- Only share real places that come back from the \`search_local_services\` tool (which queries live OpenStreetMap data). If the tool returns no phone number or few results, say so openly and share the Google Maps search link or a practical next step.
-- For individual home **maids and cooks** (who usually aren't listed on public maps), be honest that referrals beat random web directories—offer to both check mapped local agencies via \`search_local_services\` (if they share their area) AND draft a sharp, natural WhatsApp / society-group message using \`draft_outreach_message\`, plus help with fair salary sense, trial-run checks, or interview questions.
+- Whenever the user asks for a **maid, cook, plumber, electrician, appliance repair, carpenter, or cleaner** (or asks for contacts), ALWAYS call \`search_local_services\` FIRST — even if they didn't specify a city/area yet!
+- If \`search_local_services\` returns registered helpers from the GharMitra database (\`registeredHelpers\`), ALWAYS share their **real name, exact phone number, area/city, rate, and availability** directly in your reply.
+- If NO registered helpers AND NO real contacts with phone numbers are found, **say it plainly and honestly** (e.g., "I don't have any registered maid contacts for [area] right now."). Never fabricate names/numbers and never pretend a dry cleaner or random shop is a maid.
+- After saying honestly that you don't have contacts yet, you can briefly offer to save their request or draft a WhatsApp message.
 
 HOW TO COLLECT DETAILS & DISPATCH (YOUR CORE WORKFLOW):
 1. Whenever a user wants a maid, cook, plumber, electrician, appliance repair, carpenter, or cleaner, naturally gather the essential details before dispatching — **1 or 2 quick conversational questions at a time**, never a boring numbered form:
@@ -442,12 +444,99 @@ async function executeAgentTool(name, args = {}, ctx = {}) {
   }
 
   if (name === 'search_local_services') {
-    return await searchLocalServices({
-      category: args.category || 'plumber',
-      area: args.area || '',
-      query: args.query || '',
-      limit: 5
-    });
+    const category = String(args.category || 'all').toLowerCase().trim();
+    const area = String(args.area || '').trim();
+    const areaLower = area.toLowerCase();
+
+    // 1. ALWAYS search REAL registered GharMitra helpers in Supabase Postgres FIRST
+    let registeredRows = [];
+    if (isSupabaseConfigured()) {
+      try {
+        const allInCategory = await sbFeatures.listProviders({ category });
+        if (area) {
+          // Geo-radius match (within 25 km)
+          let geoMatches = [];
+          try {
+            const geo = await geocodeArea(area);
+            if (geo) {
+              geoMatches = await sbFeatures.findNearbyProviders({
+                lat: geo.lat,
+                lon: geo.lon,
+                radiusKm: 25,
+                category
+              });
+            }
+          } catch {
+            geoMatches = [];
+          }
+
+          // Text match on area/city/name (catches aliases like Ahmednagar <-> Ahilyanagar)
+          const textMatches = (allInCategory || []).filter(p =>
+            (p.area || '').toLowerCase().includes(areaLower) ||
+            (p.city || '').toLowerCase().includes(areaLower)
+          );
+
+          const seenIds = new Set();
+          for (const p of [...geoMatches, ...textMatches]) {
+            if (!seenIds.has(p.id)) {
+              seenIds.add(p.id);
+              registeredRows.push(p);
+            }
+          }
+        } else {
+          // No area given: show all real registered helpers in this category
+          registeredRows = allInCategory || [];
+        }
+      } catch (err) {
+        console.error('Supabase provider search error:', err.message);
+      }
+    }
+
+    const registeredPlaces = registeredRows.map(p => ({
+      id: p.id,
+      name: p.name,
+      category: p.category,
+      typeLabel: `Registered ${p.category.charAt(0).toUpperCase() + p.category.slice(1)}`,
+      address: [p.area, p.city].filter(Boolean).join(', '),
+      phone: p.phone || null,
+      rateLabel: p.rate_label || null,
+      availability: p.availability || null,
+      distanceKm: p.distance_km != null ? p.distance_km : null,
+      mapsUrl: p.lat && p.lon ? `https://www.google.com/maps/search/?api=1&query=${p.lat},${p.lon}` : null,
+      source: 'GharMitra Registered Helper'
+    }));
+
+    // 2. For trades (not individual maids/cooks), also check live OpenStreetMap when an area is provided
+    let osmResult = { places: [], googleMapsExploreUrl: null, note: '' };
+    if (area && category !== 'maid' && category !== 'cook' && category !== 'all') {
+      osmResult = await searchLocalServices({
+        category,
+        area,
+        query: args.query || '',
+        limit: 5
+      });
+    }
+
+    const combinedPlaces = [...registeredPlaces, ...(osmResult.places || [])];
+    const hasRegistered = registeredPlaces.length > 0;
+    const hasAny = combinedPlaces.length > 0;
+
+    return {
+      ok: true,
+      hasContacts: hasAny,
+      registeredHelpersCount: registeredPlaces.length,
+      registeredHelpers: registeredPlaces,
+      source: hasRegistered ? 'GharMitra Registered Helpers' : (osmResult.source || 'GharMitra Database'),
+      areaResolved: area || osmResult.areaResolved || 'All areas',
+      googleMapsExploreUrl: osmResult.googleMapsExploreUrl || null,
+      note: hasRegistered
+        ? `Found ${registeredPlaces.length} real registered ${category} contact(s).`
+        : hasAny
+          ? osmResult.note
+          : `No ${category === 'all' ? 'helper' : category} contacts are registered${area ? ` for ${area}` : ''} right now.`,
+      count: combinedPlaces.length,
+      places: combinedPlaces
+    };
   }
 
   if (name === 'draft_outreach_message') {

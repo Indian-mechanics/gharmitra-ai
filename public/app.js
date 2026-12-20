@@ -59,7 +59,8 @@ function scrollToBottom() {
 function createPlaceCard(place) {
   const card = document.createElement('div');
   card.className = 'place-card';
-  const distText = place.distanceKm != null ? `${place.distanceKm} km away` : 'Live map match';
+  const distText = place.distanceKm != null ? `${place.distanceKm} km away` : (place.source === 'GharMitra Registered Helper' ? 'Registered Helper' : 'Live map match');
+  const digits = String(place.phone || '').replace(/[^\d]/g, '');
   card.innerHTML = `
     <div class="place-title">${escapeHtml(place.name)}</div>
     <div class="place-meta">
@@ -67,9 +68,13 @@ function createPlaceCard(place) {
       <span class="meta-pill badge">${escapeHtml(distText)}</span>
     </div>
     <div class="place-address">📍 ${escapeHtml(place.address)}</div>
+    ${place.rateLabel ? `<div style="font-size:0.78rem;color:#22223B;font-weight:600">💰 ${escapeHtml(place.rateLabel)}</div>` : ''}
+    ${place.availability ? `<div style="font-size:0.76rem;color:#5C6078">🕒 ${escapeHtml(place.availability)}</div>` : ''}
     ${place.phone ? `<a class="place-phone" href="tel:${escapeHtml(place.phone)}">📞 ${escapeHtml(place.phone)}</a>` : '<div style="font-size:0.74rem;color:#888">No phone listed</div>'}
-    <div class="place-actions">
-      <a class="btn-map" href="${escapeHtml(place.mapsUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps</a>
+    <div class="place-actions" style="flex-wrap:wrap">
+      ${digits ? `<a class="wa-open-btn" style="flex:1;justify-content:center" href="https://wa.me/${digits}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : ''}
+      ${place.phone ? `<a class="btn-save" style="text-decoration:none" href="tel:${escapeHtml(place.phone)}">Call</a>` : ''}
+      ${place.mapsUrl ? `<a class="btn-map" href="${escapeHtml(place.mapsUrl)}" target="_blank" rel="noopener noreferrer">Map</a>` : ''}
       <button type="button" class="btn-save">Save</button>
     </div>
   `;
