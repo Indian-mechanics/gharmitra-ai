@@ -1,0 +1,20 @@
+# Secrets & environment variables — NEVER commit!
+.env
+.env.*
+!.env.example
+
+# Sensitive local runtime data (contains OttoKit MCP URL & local requests)
+data/mcp_servers.json
+data/requests.json
+
+# Dependencies & build output
+node_modules/
+.vercel/
+dist/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

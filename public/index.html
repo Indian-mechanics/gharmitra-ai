@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GharMitra — Real AI Home Help Concierge</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-orb orb-coral"></div>
+  <div class="bg-orb orb-teal"></div>
+  <div class="bg-orb orb-sun"></div>
+
+  <div class="app-shell">
+    <!-- Left Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <rect width="48" height="48" rx="14" fill="url(#gmGrad)"/>
+            <path d="M12 24L24 13L36 24" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M16 23V34C16 35.1 16.9 36 18 36H30C31.1 36 32 35.1 32 34V23" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="24" cy="28.5" r="3.2" fill="#FFE66D"/>
+            <defs>
+              <linearGradient id="gmGrad" x1="0" y1="0" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FF6B6B"/>
+                <stop offset="0.55" stop-color="#FF9F43"/>
+                <stop offset="1" stop-color="#FECA57"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <h1>GharMitra</h1>
+          <p>Real AI Home Concierge</p>
+        </div>
+      </div>
+
+      <div class="agent-pill" id="agentStatus">
+        <span class="pulse-dot"></span>
+        <span id="agentStatusText">Connecting...</span>
+      </div>
+
+      <div class="sidebar-section">
+        <h2 class="section-title">What Do You Need?</h2>
+        <div class="category-list" id="categoryList"></div>
+      </div>
+
+      <div class="sidebar-section">
+        <h2 class="section-title">Your Area (Optional)</h2>
+        <input type="text" id="areaInput" class="area-input" placeholder="e.g. Indiranagar, Bengaluru" autocomplete="off" />
+      </div>
+
+      <div class="sidebar-section history-section">
+        <h2 class="section-title">Recent Chats</h2>
+        <div id="conversationList" class="conv-list">
+          <p class="conv-empty">Your chats save automatically</p>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="helpers-nav-btn" id="openHelpersBtn">
+          <span>🤝 Local Helpers</span>
+          <span class="count-badge" id="helpersCountBadge">0</span>
+        </button>
+        <button class="bookings-btn" id="openTrackerBtn">
+          <span>📌 Saved Tracker</span>
+          <span class="count-badge" id="savedCountBadge">0</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Chat Workspace -->
+    <main class="chat-workspace">
+      <header class="chat-header">
+        <div class="header-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Toggle menu">☰</button>
+          <div class="concierge-avatar">M</div>
+          <div>
+            <div class="header-title">
+              <strong>Mitra</strong>
+              <span class="verified-chip">Home Concierge</span>
+            </div>
+            <p class="header-subtitle">Local search • Photo attach • Saved history • Helper directory</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="header-pill-btn account-btn" id="openAuthBtn">👤 Sign In</button>
+          <button class="header-pill-btn accent" id="newChatBtn">✨ New Chat</button>
+        </div>
+      </header>
+
+      <section class="messages-container" id="messagesContainer" aria-live="polite"></section>
+
+      <!-- Pending photo preview strip -->
+      <div class="pending-photo-bar" id="pendingPhotoBar" hidden>
+        <img id="pendingPhotoPreview" alt="Attached issue photo" />
+        <span id="pendingPhotoLabel">Photo attached</span>
+        <button type="button" id="removePhotoBtn" class="remove-photo-btn">✕</button>
+      </div>
+
+      <form class="composer" id="chatForm">
+        <input type="file" id="photoInput" accept="image/*" hidden />
+        <button type="button" class="attach-btn" id="attachBtn" title="Attach a photo of the issue">📎</button>
+        <input
+          type="text"
+          id="chatInput"
+          placeholder="Tell Mitra what you need — e.g. 'daily cook in Indiranagar' or attach an issue photo..."
+          autocomplete="off"
+        />
+        <button type="submit" class="send-btn" id="sendBtn">
+          <span>Send</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M22 2L11 13"/>
+            <path d="M22 2L15 22L11 13L2 9L22 2Z"/>
+          </svg>
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <!-- Drawer Backdrop -->
+  <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+  <!-- Saved Tracker & Quotes Drawer -->
+  <aside class="bookings-drawer" id="trackerDrawer" aria-hidden="true">
+    <div class="drawer-header">
+      <h2>📌 Saved Tracker</h2>
+      <button class="close-drawer" id="closeTrackerBtn" aria-label="Close tracker">✕</button>
+    </div>
+    <div class="drawer-body" id="trackerDrawerBody">
+      <p class="empty-state">Nothing saved yet. Tell Mitra what you need or save a local provider!</p>
+    </div>
+  </aside>
+
+  <!-- Real Helpers Directory & Signup Drawer -->
+  <aside class="bookings-drawer helpers-drawer" id="helpersDrawer" aria-hidden="true">
+    <div class="drawer-header helpers-drawer-header">
+      <h2>🤝 Local Helpers</h2>
+      <button class="close-drawer" id="closeHelpersBtn" aria-label="Close helpers">✕</button>
+    </div>
+    <div class="drawer-body">
+      <form class="helper-signup-card" id="providerForm">
+        <strong>Register as a Maid, Cook or Technician</strong>
+        <p class="form-hint">Real profiles only — automatically matched when nearby users ask Mitra.</p>
+        <input type="text" id="provName" class="area-input" placeholder="Full name *" required />
+        <select id="provCategory" class="area-input" required>
+          <option value="maid">Home Maid</option>
+          <option value="cook">Home Cook</option>
+          <option value="plumber">Plumber</option>
+          <option value="electrician">Electrician</option>
+          <option value="appliances">Appliance Repair</option>
+          <option value="carpenter">Carpenter</option>
+          <option value="cleaning">Deep Cleaning</option>
+        </select>
+        <input type="tel" id="provPhone" class="area-input" placeholder="WhatsApp / phone (e.g. 91XXXXXXXXXX) *" required />
+        <input type="text" id="provArea" class="area-input" placeholder="Area & City (e.g. Indiranagar, Bengaluru) *" required />
+        <input type="text" id="provRate" class="area-input" placeholder="Rate (e.g. ₹6,000/month or ₹300/visit)" />
+        <input type="text" id="provAvail" class="area-input" placeholder="Availability (e.g. 7–11 AM daily)" />
+        <button type="submit" class="register-btn" id="registerProviderBtn">Save Helper Profile</button>
+      </form>
+
+      <div style="display:flex;gap:8px;align-items:center">
+        <input type="text" id="radiusSearchArea" class="area-input" placeholder="Filter by area (10 km radius)" />
+        <button type="button" class="radius-btn" id="radiusSearchBtn">Find</button>
+      </div>
+
+      <div id="providersList" class="providers-list">
+        <p class="empty-state" style="padding:14px 8px">No helpers registered yet. Be the first above!</p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Account (Auth) Drawer -->
+  <aside class="bookings-drawer auth-drawer" id="authDrawer" aria-hidden="true">
+    <div class="drawer-header auth-drawer-header">
+      <h2>👤 Account</h2>
+      <button class="close-drawer" id="closeAuthBtn" aria-label="Close account">✕</button>
+    </div>
+    <div class="drawer-body" id="authDrawerBody">
+      <div id="authSignedOutView">
+        <p class="form-hint" style="margin-bottom:10px">Sign in or create a free account to link your requests and chat history.</p>
+        <input type="email" id="authEmail" class="area-input" placeholder="Email address" style="margin-bottom:8px" />
+        <input type="password" id="authPassword" class="area-input" placeholder="Password (min 6 chars)" style="margin-bottom:12px" />
+        <div style="display:flex;gap:8px">
+          <button type="button" class="register-btn" id="loginBtn" style="flex:1">Sign In</button>
+          <button type="button" class="radius-btn" id="signupBtn" style="flex:1">Sign Up</button>
+        </div>
+      </div>
+      <div id="authSignedInView" hidden>
+        <div class="signed-in-card">
+          <div style="font-size:0.8rem;color:#5C6078">Signed in as</div>
+          <strong id="authUserEmail"></strong>
+        </div>
+        <button type="button" class="cancel-btn" id="logoutBtn" style="width:100%;padding:10px">Sign Out</button>
+      </div>
+    </div>
+  </aside>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
